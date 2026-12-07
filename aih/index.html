@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<title>AI Horizons Field</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,500;7..72,650&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* VOICE: curious field guide to a crowded room, precise but playful
+   IDEA: a culture plate under the microscope: orgs are colonies, people are the cells drifting around them
+   PICTURE: full-bleed living canvas of wobbling org blobs with logos, people orbiting in team pods
+   COLOUR and TYPE: plate white / night ink, eight validated category hues at low fill, carmine ring for technical researchers; Literata + Inter
+   LAYOUT: slim top bar (title, search, filters), field fills the rest, hover card follows, click pins a side panel */
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf9,#0f1217);--ink:light-dark(#10131a,#e9ecf2);--ink2:light-dark(#5b6270,#9aa3b2);--line:light-dark(#e3e4e8,#262b35);--panel:light-dark(#ffffff,#161a22);--tech:light-dark(#c1121f,#ff5a64);
+--c-lab:light-dark(#257de0,#338ced);--c-funder:light-dark(#f47230,#e76624);--c-field:light-dark(#00b894,#00a888);--c-policy:light-dark(#f2a600,#d28e05);--c-advocacy:light-dark(#ee7fac,#e24d8b);--c-bio:light-dark(#008a17,#0aac23);--c-safety:light-dark(#6a4ce2,#9887ef);--c-gov:light-dark(#ec4647,#eb6263);--c-other:light-dark(#8d93a0,#7c8494);--c-indep:light-dark(#b4b8c2,#5d6472)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+a{color:inherit}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--tech);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{position:fixed;inset:0 0 auto 0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:12px max(2vw,14px);background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.top h1{font:650 22px/1.05 Literata,Georgia,serif;margin:0;letter-spacing:-.01em}
+.top h1 small{display:block;font:400 13px/1.3 Inter,sans-serif;color:var(--ink2);margin-top:3px}
+.search{position:relative;flex:1 1 220px;max-width:380px}
+.search input{width:100%;height:44px;border:1px solid var(--line);border-radius:22px;padding:0 16px;background:var(--panel);font-size:16px}
+.results{position:absolute;top:48px;left:0;right:0;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.18);overflow:hidden;display:none}
+.results button{display:flex;gap:10px;align-items:center;width:100%;min-height:44px;border:0;background:none;text-align:left;padding:6px 14px;cursor:pointer}
+.results button:hover,.results button.on{background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.results small{color:var(--ink2)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 100%}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:3px 11px;border:1px solid var(--line);border-radius:16px;background:var(--panel);cursor:pointer;font-size:13px}
+.chip i{width:10px;height:10px;border-radius:50%;background:var(--c)}
+.chip[aria-pressed=false]{opacity:.42}
+.chip.tech i{background:none;border:2px solid var(--tech)}
+.key{font-size:12px;color:var(--ink2);display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+@media(max-width:600px){.note{display:none}.top{padding:10px 12px}.top h1{font-size:19px}.chips{flex-wrap:nowrap;overflow-x:auto}.chip{flex:none}.key{display:none}}
+</style>
+<header class="top">
+  <h1>Who's at AI Horizons<small id="sub">Loading attendees…</small></h1>
+  <div class="search"><input id="q" type="search" placeholder="Find a person or org" autocomplete="off" aria-label="Find a person or organization"><div class="results" id="res" role="listbox"></div></div>
+  <div class="key"><span>Drag to pan, scroll or pinch to zoom, hover anything, click an org to pin it.</span></div>
+  <div class="chips" id="chips"></div>
+</header>
+
+<style>
+#field{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#field.drag{cursor:grabbing}
+.loading{position:fixed;left:50%;top:55%;transform:translate(-50%,-50%);color:var(--ink2);font-size:14px}
+.zoomer{position:fixed;right:14px;bottom:14px;z-index:4;display:flex;flex-direction:column;gap:6px}
+.zoomer button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:20px;line-height:1}
+.note{position:fixed;left:12px;bottom:12px;z-index:4;margin:0;font-size:12px;line-height:1.4;color:var(--ink2);max-width:min(430px,calc(100vw - 90px));background:color-mix(in srgb,var(--bg) 82%,transparent);padding:6px 10px;border-radius:10px}
+</style>
+<style>
+.lock{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:var(--bg);padding:20px}
+.lock form{width:min(380px,100%);background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px;box-shadow:0 18px 40px rgba(0,0,0,.12)}
+.lock h2{font:650 26px/1.1 Literata,Georgia,serif;margin:0 0 6px}
+.lock p{margin:0 0 16px;color:var(--ink2);font-size:14px}
+.lock input{width:100%;height:46px;border:1px solid var(--line);border-radius:12px;padding:0 14px;background:var(--bg);font-size:16px;margin-bottom:10px}
+.lock button{width:100%;height:46px;border:0;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:600;cursor:pointer}
+.lock label{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--ink2);margin:0 0 14px}
+.lock label input{width:auto;height:auto;margin:0}
+.lock .err{color:var(--tech);min-height:1.4em;margin:10px 0 0;font-size:13px}
+</style>
+<div class="lock" id="lock"><form id="lockf"><h2>Who's at AI Horizons</h2><p>An interactive map of attendees and their orgs, shared among friends. Enter the passphrase you were sent.</p>
+<input id="pw" type="password" autocomplete="current-password" placeholder="Passphrase" aria-label="Passphrase" required>
+<input type="text" name="username" value="aih" autocomplete="username" hidden>
+<label><input id="rem" type="checkbox" checked> Remember on this device</label>
+<button type="submit">Unlock</button><p class="err" id="lerr" role="alert"></p></form></div>
+<canvas id="field" aria-label="Interactive field of organizations and attendees"></canvas>
+<div class="loading" id="loading">Growing the colonies…</div>
+<div class="zoomer"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit" aria-label="Fit everything">⤢</button></div>
+<p class="note" id="note"></p>
+
+<style>
+.card{position:fixed;z-index:6;width:min(360px,calc(100vw - 24px));background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 40px rgba(0,0,0,.2);padding:14px 16px;pointer-events:none;display:none;font-size:14px}
+.hd{display:flex;gap:12px;align-items:center}
+.hd img,.hd .mono{width:48px;height:48px;border-radius:12px;object-fit:cover;flex:none;background:#fff;border:1px solid var(--line)}
+.hd .mono{display:grid;place-items:center;font-weight:600;background:var(--c);color:#fff;border:0}
+.person .hd img,.person .hd .mono{border-radius:50%}
+.hd h3{margin:0;font:650 18px/1.15 Literata,Georgia,serif}
+.hd p{margin:2px 0 0;color:var(--ink2);font-size:13px}
+.tag{display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:2px 8px;border-radius:10px;background:color-mix(in srgb,var(--c) 16%,transparent);margin:8px 6px 0 0}
+.tag i{width:8px;height:8px;border-radius:50%;background:var(--c)}
+.card .desc{margin:10px 0 0}
+.card h4{margin:12px 0 4px;font-size:12px;font-weight:600;color:var(--ink2)}
+.card ul{margin:0;padding-left:18px}
+.card li{margin:3px 0}
+.divs{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:13px}
+.divs b{font-weight:600}
+.hint{margin-top:10px;font-size:12px;color:var(--ink2)}
+.panel{position:fixed;z-index:7;top:0;right:0;bottom:0;width:min(400px,100vw);background:var(--panel);border-left:1px solid var(--line);box-shadow:-10px 0 30px rgba(0,0,0,.12);overflow-y:auto;padding:18px 18px 40px;transform:translateX(105%);transition:transform .25s ease}
+.panel.open{transform:none}
+.panel .x{position:sticky;top:0;float:right;width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:18px}
+.panel .card{display:block;position:static;width:auto;box-shadow:none;border:0;padding:0;pointer-events:auto}
+.plist h5{margin:16px 0 6px;font-size:13px;font-weight:600}
+.plist button{display:flex;gap:10px;align-items:center;width:100%;min-height:44px;padding:4px 6px;border:0;border-radius:10px;background:none;text-align:left;cursor:pointer}
+.plist button:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.plist img,.plist .av{width:34px;height:34px;border-radius:50%;flex:none;object-fit:cover;background:var(--c);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:600}
+.plist .tch{box-shadow:0 0 0 2px var(--tech)}
+.plist .dim{opacity:.6}
+.plist span{display:block;line-height:1.25}
+.plist small{color:var(--ink2);font-size:12px}
+@media(max-width:600px){.panel{top:auto;height:72vh;width:100vw;border-left:0;border-top:1px solid var(--line);border-radius:18px 18px 0 0;transform:translateY(105%)}}
+</style>
+<div class="card" id="card" role="status" aria-live="polite"></div>
+<aside class="panel" id="panel" aria-label="Organization details"><button class="x" id="px" aria-label="Close">✕</button><div id="pbody"></div></aside>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script>
+{
+const CATS = [
+  ['lab','Frontier labs & big tech'],['safety','Safety & alignment research'],['policy','Policy & think tanks'],
+  ['funder','Funders & investors'],['field','Field-building & talent'],['gov','Government'],
+  ['advocacy','Advocacy & media'],['bio','Biosecurity'],['other','Academia & companies'],['indep','Independent']];
+const CATNAME = Object.fromEntries(CATS);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const initials = n => n.split(/\s+/).filter(Boolean).slice(0,2).map(w => w[0]).join('').toUpperCase();
+const cv = document.getElementById('field'), ctx = cv.getContext('2d');
+const card = document.getElementById('card'), panel = document.getElementById('panel'), pbody = document.getElementById('pbody');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let W = 0, H = 0, DPR = 1, T = d3.zoomIdentity, orgs = [], people = [], hover = null, pinned = null, flash = null;
+const active = new Set(CATS.map(c => c[0])); let techOnly = false;
+const logos = {}, photos = {};
+let C = {};
+function readColors() {
+  const s = getComputedStyle(document.documentElement);
+  const g = v => s.getPropertyValue(v).trim();
+  // light-dark() resolves only on real properties: probe through a hidden element
+  const probe = document.createElement('i'); document.body.appendChild(probe);
+  const res = v => { probe.style.color = `var(${v})`; return getComputedStyle(probe).color; };
+  C = {bg: res('--bg'), ink: res('--ink'), ink2: res('--ink2'), line: res('--line'), panel: res('--panel'), tech: res('--tech')};
+  CATS.forEach(([k]) => C[k] = res('--c-' + k)); probe.remove();
+}
+readColors();
+new MutationObserver(readColors).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', readColors);
+const alpha = (c, a) => c.replace(/rgba?\(([^)]+)\)/, (m, p) => `rgba(${p.split(',').slice(0,3).join(',')},${a})`);
+
+function resize() { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; }
+addEventListener('resize', resize); resize();
+
+// ---------- layout ----------
+const GOLD = Math.PI * (3 - Math.sqrt(5));
+function layoutOrg(o) {
+  const n = o.people.length;
+  o.rb = o.c === 'indep' ? 30 : 15 + 6.5 * Math.sqrt(n);
+  const sz = p => p.e === 2 ? 6.2 : p.e === 0 ? 3.6 : 5;
+  if (o.divs && o.divs.length > 1) {
+    const pods = o.divs.map(([name]) => ({name, ps: o.people.filter(p => p.v === name)})).filter(d => d.ps.length);
+    pods.forEach(d => { d.r = 9 + 7.2 * Math.sqrt(d.ps.length); });
+    let dist = o.rb + 14 + Math.max(...pods.map(d => d.r));
+    const span = dd => pods.reduce((s, d) => s + 2 * Math.asin(Math.min(1, (d.r + 5) / dd)), 0);
+    while (span(dist) > Math.PI * 2 * .96) dist += 4;
+    let a = -Math.PI / 2; const extra = (Math.PI * 2 - span(dist)) / pods.length;
+    pods.forEach(d => {
+      const w = 2 * Math.asin(Math.min(1, (d.r + 5) / dist)); a += w / 2;
+      d.a = a; d.dist = dist; a += w / 2 + extra;
+      const sp = d.ps.length === 1 ? 40 : (d.r - 7) * Math.sqrt(Math.PI / d.ps.length) * 1.1;
+      d.ps.forEach((p, i) => { const rr = d.ps.length === 1 ? 0 : (d.r - 7) * Math.sqrt((i + .5) / d.ps.length); p.pod = d; p.la = i * GOLD; p.lr = rr; p.s = sz(p); p.sp = sp; });
+    });
+    o.pods = pods; o.R = dist + Math.max(...pods.map(d => d.r)) + 4;
+  } else {
+    o.pods = null; let ring = 0, placed = 0, rad = o.rb + 11;
+    const order = [...o.people].sort((a, b) => b.e - a.e);
+    while (placed < order.length) {
+      const cap = Math.max(6, Math.floor(2 * Math.PI * rad / 14.5));
+      const batch = order.slice(placed, placed + cap);
+      const sp = Math.min(2 * Math.PI * rad / batch.length, 14.5 * 1.4);
+      batch.forEach((p, i) => { p.ring = ring; p.rr = rad; p.ra = i / batch.length * Math.PI * 2 + ring * .4; p.s = sz(p); p.sp = sp; });
+      placed += batch.length; ring++; rad += 14.5;
+    }
+    o.R = rad + 2;
+  }
+  o.ph = Math.random() * 6.28;
+  o.people.forEach(p => p.ph = Math.random() * 6.28);
+}
+
+function layoutAll() {
+  orgs.forEach(layoutOrg);
+  const area = orgs.reduce((s, o) => s + Math.PI * (o.R + 8) ** 2, 0);
+  const Rw = Math.sqrt(area / Math.PI) * 1.05;
+  const order = ['lab','safety','bio','gov','policy','advocacy','funder','field','other'];
+  const anchor = {};
+  const ar = Math.max(.75, Math.min(1.7, W / Math.max(300, H - 120)));
+  order.forEach((k, i) => { const a = i / order.length * Math.PI * 2 - Math.PI / 2; anchor[k] = [Math.cos(a) * Rw * .66 * Math.sqrt(ar), Math.sin(a) * Rw * .66 / Math.sqrt(ar)]; });
+  anchor.indep = [0, 0];
+  orgs.forEach(o => { const [ax, ay] = anchor[o.c]; o.x = ax + (Math.random() - .5) * 40; o.y = ay + (Math.random() - .5) * 40; });
+  const sim = d3.forceSimulation(orgs)
+    .force('x', d3.forceX(o => anchor[o.c][0]).strength(o => .05 + .02 * Math.min(4, o.people.length)))
+    .force('y', d3.forceY(o => anchor[o.c][1]).strength(o => .05 + .02 * Math.min(4, o.people.length)))
+    .force('col', d3.forceCollide(o => o.R + 7).strength(1).iterations(3))
+    .stop();
+  for (let i = 0; i < 420; i++) sim.tick();
+}
+
+// ---------- drawing ----------
+function personPos(p, t) {
+  const o = p.org, ox = o.x + Math.sin(t * .23 + o.ph) * 3, oy = o.y + Math.cos(t * .19 + o.ph) * 3;
+  if (p.pod) {
+    const d = p.pod, pa = d.a + Math.sin(t * .05 + o.ph) * .05;
+    const cx = ox + Math.cos(pa) * d.dist, cy = oy + Math.sin(pa) * d.dist;
+    const la = p.la + t * .06;
+    return [cx + Math.cos(la) * p.lr + Math.sin(t * .9 + p.ph) * 1.2, cy + Math.sin(la) * p.lr + Math.cos(t * .8 + p.ph) * 1.2];
+  }
+  const a = p.ra + t * .02 * (p.ring % 2 ? -1 : 1);
+  const r = p.rr + Math.sin(t * .7 + p.ph) * 1.6;
+  return [ox + Math.cos(a) * r, oy + Math.sin(a) * r];
+}
+function podPos(o, d, t) {
+  const ox = o.x + Math.sin(t * .23 + o.ph) * 3, oy = o.y + Math.cos(t * .19 + o.ph) * 3, pa = d.a + Math.sin(t * .05 + o.ph) * .05;
+  return [ox + Math.cos(pa) * d.dist, oy + Math.sin(pa) * d.dist];
+}
+function blob(x, y, r, ph, t, wob) {
+  ctx.beginPath();
+  const N = 44;
+  for (let i = 0; i <= N; i++) {
+    const th = i / N * Math.PI * 2;
+    const rr = r * (1 + wob * (Math.sin(3 * th + t * .8 + ph) * .6 + Math.sin(5 * th - t * .55 + ph * 2) * .4));
+    const px = x + Math.cos(th) * rr, py = y + Math.sin(th) * rr;
+    i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+  }
+  ctx.closePath();
+}
+const avatarCache = new Map();
+function avatar(p, px) {
+  const key = p.id + ':' + px;
+  if (avatarCache.has(key)) return avatarCache.get(key);
+  const img = photos[p.id]; if (!img || !img.complete) return null;
+  const c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d');
+  g.beginPath(); g.arc(px / 2, px / 2, px / 2, 0, 7); g.clip(); g.drawImage(img, 0, 0, px, px);
+  avatarCache.set(key, c); return c;
+}
+function visible(p) { return active.has(p.org.c) && (!techOnly || p.e === 2); }
+function label(text, x, y, size, color, weight, k, maxw) {
+  ctx.font = `${weight} ${size / k}px Inter, system-ui, sans-serif`;
+  ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (maxw) { let t = text; while (t.length > 4 && ctx.measureText(t).width > maxw) t = t.slice(0, -2); if (t !== text) text = t.trimEnd() + '…'; }
+  ctx.lineWidth = 3 / k; ctx.strokeStyle = alpha(C.bg, .85); ctx.strokeText(text, x, y); ctx.fillText(text, x, y);
+}
+const t0 = performance.now();
+function frame(now) {
+  const t = reduce ? 0 : (now - t0) / 1000;
+  const k = T.k;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, W, H);
+  ctx.setTransform(DPR * k, 0, 0, DPR * k, DPR * T.x, DPR * T.y);
+  const x0 = -T.x / k, y0 = -T.y / k, x1 = x0 + W / k, y1 = y0 + H / k;
+  const focus = hover?.org || (hover?.p && hover.p.org) || pinned;
+  const labels = [];
+  for (const o of orgs) {
+    if (o.x + o.R < x0 || o.x - o.R > x1 || o.y + o.R < y0 || o.y - o.R > y1) continue;
+    const on = active.has(o.c), col = C[o.c];
+    const dimmed = !on || (focus && focus !== o);
+    const ox = o.x + Math.sin(t * .23 + o.ph) * 3, oy = o.y + Math.cos(t * .19 + o.ph) * 3;
+    ctx.globalAlpha = !on ? .14 : dimmed ? .55 : 1;
+    // halo of the colony
+    blob(ox, oy, o.R - 2, o.ph + 1, t, .025);
+    ctx.fillStyle = alpha(col, o.c === 'indep' ? .05 : .07); ctx.fill();
+    if (o.pods) for (const d of o.pods) {
+      const [px, py] = podPos(o, d, t);
+      blob(px, py, d.r, o.ph + d.a, t * 1.3, .05);
+      ctx.fillStyle = alpha(col, .13); ctx.fill();
+      ctx.setLineDash([3 / k, 3 / k]); ctx.lineWidth = 1 / k; ctx.strokeStyle = alpha(col, .7); ctx.stroke(); ctx.setLineDash([]);
+      if (k > .85 && on) label(d.name, px, py - d.r - 7 / k, 11, C.ink2, 500, k, (d.r * 2.6));
+    }
+    // the colony body
+    blob(ox, oy, o.rb, o.ph, t, .06);
+    ctx.fillStyle = alpha(col, o.c === 'indep' ? .18 : .32); ctx.fill();
+    ctx.lineWidth = (focus === o ? 3 : 1.6) / k; ctx.strokeStyle = col;
+    if (o.c === 'indep') ctx.setLineDash([5 / k, 4 / k]);
+    ctx.stroke(); ctx.setLineDash([]);
+    // logo disc
+    const lr = Math.min(o.rb * .62, 30);
+    ctx.beginPath(); ctx.arc(ox, oy, lr, 0, 7); ctx.fillStyle = '#ffffff'; ctx.fill();
+    ctx.lineWidth = 1 / k; ctx.strokeStyle = alpha(col, .8); ctx.stroke();
+    const L = logos[o.n];
+    if (L && L.complete && L.naturalWidth) { const s = lr * 1.25; ctx.drawImage(L, ox - s / 2, oy - s / 2, s, s); }
+    else { ctx.font = `600 ${lr * .7}px Inter, sans-serif`; ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(o.c === 'indep' ? '∗' : initials(o.n.replace(/^The /, '')), ox, oy + 1); }
+    if (on && (o.rb * k > 9 || o.people.length >= 8 || focus === o)) labels.push({o, x: ox, y: oy + o.rb + 12 / k, pri: focus === o ? 1e6 : o.people.length + o.rb * k / 100});
+    // people
+    for (const p of o.people) {
+      const vis = visible(p);
+      const [px, py] = personPos(p, t); p.sx = px; p.sy = py;
+      ctx.globalAlpha = !on ? .14 : !vis ? .12 : dimmed ? .5 : p.e === 0 ? .55 : 1;
+      const s = p.s, need = Math.ceil(s * 2 * k * DPR);
+      const av = k * s > 4 ? avatar(p, need > 48 ? 96 : need > 20 ? 48 : 24) : null;
+      if (av) ctx.drawImage(av, px - s, py - s, s * 2, s * 2);
+      else { ctx.beginPath(); ctx.arc(px, py, s, 0, 7); ctx.fillStyle = p.e === 0 ? alpha(col, .55) : col; ctx.fill(); }
+      if (!av && k * s > 9) { ctx.font = `600 ${s * .8}px Inter, sans-serif`; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(initials(p.n), px, py + .5); }
+      ctx.beginPath(); ctx.arc(px, py, s + (p.e === 2 ? 1.1 : .6), 0, 7);
+      ctx.lineWidth = (p.e === 2 ? 1.7 : .8) * Math.max(1, 1.3 / k) / Math.max(1, k * .6);
+      ctx.strokeStyle = p.e === 2 ? C.tech : alpha(C.bg, .9); ctx.stroke();
+      if (hover?.p === p || flash?.p === p) { ctx.beginPath(); ctx.arc(px, py, s + 4 / k + (flash?.p === p ? Math.sin(t * 6) * 2 / k : 0), 0, 7); ctx.lineWidth = 2 / k; ctx.strokeStyle = C.ink; ctx.stroke(); }
+      if (k * p.sp > 62 && vis && on) label(p.n, px, py + s + 7 / k, 11, C.ink, 500, k, Math.min(120, k * p.sp * 1.1) / k);
+    }
+  }
+  ctx.globalAlpha = 1;
+  // greedy, collision-free org labels in screen space
+  labels.sort((a, b) => b.pri - a.pri);
+  const boxes = [];
+  ctx.font = '600 13px Inter, system-ui, sans-serif';
+  for (const L of labels) {
+    const sx = L.x * k + T.x, sy = L.y * k + T.y;
+    let text = L.o.n; const maxw = Math.max(L.o.R * 2.2 * k, 150);
+    while (text.length > 4 && ctx.measureText(text).width > maxw) text = text.slice(0, -2);
+    if (text !== L.o.n) text = text.trimEnd() + '…';
+    const w = ctx.measureText(text).width + 8, b = [sx - w / 2, sy - 9, sx + w / 2, sy + 9];
+    if (boxes.some(c => b[0] < c[2] && b[2] > c[0] && b[1] < c[3] && b[3] > c[1])) continue;
+    boxes.push(b); L.text = text;
+  }
+  for (const L of labels) if (L.text) label(L.text, L.x, L.y, L.o.people.length >= 4 ? 13 : 12, C.ink, 600, k);
+  requestAnimationFrame(frame);
+}
+
+// ---------- interaction ----------
+const zoom = d3.zoom().scaleExtent([.08, 14]).on('zoom', e => { T = e.transform; hideCard(); })
+  .on('start', () => cv.classList.add('drag')).on('end', () => cv.classList.remove('drag'));
+const sel = d3.select(cv).call(zoom).on('dblclick.zoom', null);
+function fit(dur = 700) {
+  const xs = d3.extent(orgs.flatMap(o => [o.x - o.R, o.x + o.R])), ys = d3.extent(orgs.flatMap(o => [o.y - o.R, o.y + o.R]));
+  const top = document.querySelector('.top').offsetHeight + 10;
+  const k = Math.min(W / (xs[1] - xs[0]), (H - top) / (ys[1] - ys[0])) * .95;
+  sel.transition().duration(dur).call(zoom.transform, d3.zoomIdentity.translate(W / 2, top + (H - top) / 2).scale(k).translate(-(xs[0] + xs[1]) / 2, -(ys[0] + ys[1]) / 2));
+}
+function focusOn(x, y, r, dur = 900) {
+  const top = document.querySelector('.top').offsetHeight;
+  const side = panel.classList.contains('open') && W > 600 ? panel.offsetWidth : 0;
+  const bottom = panel.classList.contains('open') && W <= 600 ? H * .72 : 0;
+  const vw = W - side, vh = H - top - bottom;
+  const k = Math.max(.3, Math.min(8, Math.min(vw, vh) / (r * 2.4)));
+  sel.transition().duration(dur).call(zoom.transform, d3.zoomIdentity.translate(vw / 2, top + vh / 2).scale(k).translate(-x, -y));
+}
+document.getElementById('zin').onclick = () => sel.transition().call(zoom.scaleBy, 1.6);
+document.getElementById('zout').onclick = () => sel.transition().call(zoom.scaleBy, 1 / 1.6);
+document.getElementById('zfit').onclick = () => fit();
+
+function hit(mx, my) {
+  const [x, y] = T.invert([mx, my]);
+  let best = null, bd = Infinity;
+  for (const o of orgs) {
+    if (!active.has(o.c)) continue;
+    const dx = x - o.x, dy = y - o.y, d2 = dx * dx + dy * dy;
+    if (d2 > (o.R + 10) ** 2) continue;
+    for (const p of o.people) {
+      if (p.sx == null || !visible(p)) continue;
+      const pd = Math.hypot(x - p.sx, y - p.sy), rr = p.s + 3 / T.k;
+      if (pd < rr && pd < bd) { bd = pd; best = {p}; }
+    }
+    if (!best && d2 < (o.rb * 1.08) ** 2) best = {org: o};
+    if (!best && o.pods) for (const d of o.pods) { const [px, py] = podPos(o, d, 0); if (Math.hypot(x - px, y - py) < d.r) best = {org: o, pod: d}; }
+  }
+  return best;
+}
+const catTag = c => `<span class="tag" style="--c:${C[c]}"><i></i>${esc(CATNAME[c])}</span>`;
+function orgHead(o) {
+  const L = logos[o.n];
+  return `<div class="hd">${L ? `<img src="${L.src}" alt="">` : `<div class="mono" style="--c:${C[o.c]}">${esc(o.c === 'indep' ? '∗' : initials(o.n))}</div>`}<div><h3>${esc(o.n)}</h3><p>${o.people.length} attendee${o.people.length > 1 ? 's' : ''}${o.tech ? ` · ${o.tech} technical researcher${o.tech > 1 ? 's' : ''}` : ''}</p></div></div>${catTag(o.c)}`;
+}
+function orgHTML(o, full) {
+  let h = orgHead(o);
+  if (o.d) h += `<p class="desc">${esc(o.d)}</p>`;
+  else if (o.c !== 'indep') h += `<p class="desc hint">No researched summary for this org yet; the attendee titles are the best guide.</p>`;
+  if (o.r && o.r.length) h += `<h4>Recent work</h4><ul>${o.r.map(([txt, u]) => `<li>${esc(txt)}${u && full ? ` <a href="${esc(u)}" target="_blank" rel="noopener">source</a>` : ''}</li>`).join('')}</ul>`;
+  if (o.pods) h += `<h4>Teams here (inferred from job titles)</h4><div class="divs">${o.pods.map(d => `<span>${esc(d.name)} <b>${d.ps.length}</b></span>`).join('')}</div>`;
+  if (!full) h += `<p class="hint">Click to pin and see everyone from ${esc(o.n)}.</p>`;
+  return h;
+}
+function personHTML(p) {
+  const o = p.org, img = photos[p.id];
+  const role = p.e === 2 ? 'Technical researcher' : p.e === 0 ? 'Operations / comms (de-emphasised)' : null;
+  return `<div class="person"><div class="hd">${img ? `<img src="${img.src}" alt="">` : `<div class="mono" style="--c:${C[o.c]}">${esc(initials(p.n))}</div>`}<div><h3>${esc(p.n)}</h3><p>${esc(p.t || 'No title listed')}</p></div></div>
+  <p class="desc">${o.c === 'indep' ? 'Attending independently' : `${esc(p.t ? p.t : 'Attendee')} at <b>${esc(o.n)}</b>`}${p.v && o.pods ? `, ${esc(p.v)}${/not listed/.test(p.v) ? '' : ' team'}` : ''}.</p>
+  ${p.raw ? `<p class="hint">Listed on Swapcard as “${esc(p.raw)}”.</p>` : ''}${role ? `<span class="tag" style="--c:${p.e === 2 ? C.tech : C.ink2}"><i></i>${role}</span>` : ''}${catTag(o.c)}</div>`;
+}
+function showCard(html, mx, my) {
+  card.innerHTML = html; card.style.display = 'block';
+  const w = card.offsetWidth, h = card.offsetHeight;
+  let x = mx + 18, y = my + 18;
+  if (x + w > W - 8) x = mx - w - 18; if (x < 8) x = 8;
+  if (y + h > H - 8) y = Math.max(8, H - h - 8);
+  card.style.left = x + 'px'; card.style.top = y + 'px';
+}
+function hideCard() { card.style.display = 'none'; }
+cv.addEventListener('pointermove', e => {
+  if (e.buttons) return;
+  const h = hit(e.clientX, e.clientY); hover = h;
+  if (!h) { hideCard(); cv.style.cursor = ''; return; }
+  cv.style.cursor = 'pointer';
+  showCard(h.p ? personHTML(h.p) : orgHTML(h.org, false), e.clientX, e.clientY);
+});
+cv.addEventListener('pointerleave', () => { hover = null; hideCard(); });
+sel.on('click', e => {
+  const h = hit(e.clientX, e.clientY);
+  if (!h) { closePanel(); return; }
+  if (h.org) openOrg(h.org, true);
+  else if (e.pointerType === 'touch') showCard(personHTML(h.p), e.clientX, e.clientY);
+  else openOrg(h.p.org, false, h.p);
+});
+function openOrg(o, zoomTo, highlight) {
+  pinned = o; hideCard();
+  const groups = o.pods ? o.pods.map(d => [d.name, d.ps]) : [[null, [...o.people].sort((a, b) => b.e - a.e || a.n.localeCompare(b.n))]];
+  const pl = groups.map(([name, ps]) => `${name ? `<h5>${esc(name)} · ${ps.length}</h5>` : `<h5>Everyone · ${ps.length}</h5>`}${ps.map(p => `<button data-id="${esc(p.id)}" class="${p.e === 0 ? 'dim' : ''}">${photos[p.id] ? `<img class="${p.e === 2 ? 'tch' : ''}" src="${photos[p.id].src}" alt="">` : `<span class="av ${p.e === 2 ? 'tch' : ''}" style="background:${C[o.c]}">${esc(initials(p.n))}</span>`}<span><span>${esc(p.n)}</span><small>${esc(p.t || '—')}</small></span></button>`).join('')}`).join('');
+  pbody.innerHTML = `<div class="card">${orgHTML(o, true)}</div><div class="plist">${pl}</div>`;
+  panel.classList.add('open');
+  pbody.querySelectorAll('.plist button').forEach(b => b.onclick = () => { const p = people.find(q => q.id === b.dataset.id); flash = {p}; focusOn(p.sx, p.sy, 22, 700); setTimeout(() => { if (flash?.p === p) flash = null; }, 4000); });
+  if (zoomTo) focusOn(o.x, o.y, o.R);
+  if (highlight) { flash = {p: highlight}; setTimeout(() => { if (flash?.p === highlight) flash = null; }, 4000); }
+}
+function closePanel() { pinned = null; panel.classList.remove('open'); }
+document.getElementById('px').onclick = closePanel;
+addEventListener('keydown', e => { if (e.key === 'Escape') { closePanel(); res.style.display = 'none'; } });
+
+// chips
+const chips = document.getElementById('chips');
+function drawChips() {
+  chips.innerHTML = CATS.map(([k, n]) => `<button class="chip" data-k="${k}" aria-pressed="${active.has(k)}" style="--c:${C[k]}"><i></i>${esc(n)} <small>${orgs.filter(o => o.c === k).reduce((s, o) => s + o.people.length, 0)}</small></button>`).join('') +
+    `<button class="chip tech" data-k="tech" aria-pressed="${techOnly}"><i></i>Technical researchers only</button>`;
+}
+chips.addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  const k = b.dataset.k;
+  if (k === 'tech') techOnly = !techOnly;
+  else if (e.shiftKey || e.metaKey || active.size < CATS.length && active.has(k) && active.size === 1) { active.clear(); CATS.forEach(c => active.add(c[0])); }
+  else if (active.size === CATS.length) { active.clear(); active.add(k); }
+  else active.has(k) ? active.delete(k) : active.add(k);
+  if (!active.size) CATS.forEach(c => active.add(c[0]));
+  drawChips();
+});
+
+// search
+const q = document.getElementById('q'), res = document.getElementById('res');
+let found = [], sel_i = 0;
+q.addEventListener('input', () => {
+  const s = q.value.trim().toLowerCase();
+  if (s.length < 2) { res.style.display = 'none'; return; }
+  const os = orgs.filter(o => o.n.toLowerCase().includes(s)).slice(0, 4).map(o => ({o}));
+  const ps = people.filter(p => p.n.toLowerCase().includes(s) || (p.t || '').toLowerCase().includes(s)).slice(0, 8 - os.length).map(p => ({p}));
+  found = [...os, ...ps]; sel_i = 0;
+  res.innerHTML = found.map((f, i) => f.o ? `<button data-i="${i}" class="${i ? '' : 'on'}"><span class="tag" style="--c:${C[f.o.c]};margin:0"><i></i></span><span>${esc(f.o.n)}<br><small>Organization · ${f.o.people.length} here</small></span></button>`
+    : `<button data-i="${i}" class="${i ? '' : 'on'}"><span class="tag" style="--c:${C[f.p.org.c]};margin:0"><i></i></span><span>${esc(f.p.n)}<br><small>${esc(f.p.t || '')} · ${esc(f.p.org.n)}</small></span></button>`).join('') || '<button disabled>No matches</button>';
+  res.style.display = 'block';
+});
+function pick(f) {
+  res.style.display = 'none'; q.blur();
+  if (!f) return;
+  if (f.o) { active.add(f.o.c); drawChips(); openOrg(f.o, true); }
+  else { active.add(f.p.org.c); techOnly = false; drawChips(); openOrg(f.p.org, false, f.p); setTimeout(() => focusOn(f.p.sx, f.p.sy, 26), 30); }
+}
+res.addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) pick(found[+b.dataset.i]); });
+q.addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { sel_i = (sel_i + (e.key === 'ArrowDown' ? 1 : found.length - 1)) % Math.max(1, found.length); res.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', i === sel_i)); e.preventDefault(); }
+  if (e.key === 'Enter') pick(found[sel_i]);
+});
+
+// ---------- data ----------
+function loadImgs(map, target) { for (const [k, v] of Object.entries(map)) { const im = new Image(); im.src = v; target[k] = im; } }
+const KDF = {"salt": "rOKAvLgwaICKh20xOKJzPQ==", "iter": 310000};
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function deriveKey(pw) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name: 'PBKDF2', salt: b64(KDF.salt), iterations: KDF.iter, hash: 'SHA-256'}, base, {name: 'AES-GCM', length: 256}, true, ['decrypt']);
+}
+async function openFile(key, name) {
+  const buf = new Uint8Array(await (await fetch(name)).arrayBuffer());
+  const pt = await crypto.subtle.decrypt({name: 'AES-GCM', iv: buf.slice(0, 12)}, key, buf.slice(12));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+async function start(key) {
+  const data = await openFile(key, 'data.bin');
+  document.getElementById('lock').remove();
+  orgs = data.orgs.map(o => ({...o, people: []}));
+  people = data.people.map(p => ({...p, org: orgs[p.o]}));
+  people.forEach(p => p.org.people.push(p));
+  orgs.forEach(o => o.tech = o.people.filter(p => p.e === 2).length);
+  layoutAll(); drawChips();
+  document.getElementById('sub').textContent = `${people.length} attendees · ${orgs.length - 1} organizations · Dec 12–13, 2026, San Francisco`;
+  document.getElementById('note').textContent = data.note;
+  document.getElementById('loading').remove();
+  fit(0); requestAnimationFrame(frame);
+  openFile(key, 'logos.bin').then(m => loadImgs(m, logos)).catch(() => {});
+  for (const f of data.photoFiles) openFile(key, f.replace('.json', '.bin')).then(m => loadImgs(m, photos)).catch(() => {});
+}
+const lerr = document.getElementById('lerr');
+document.getElementById('lockf').addEventListener('submit', async e => {
+  e.preventDefault(); lerr.textContent = 'Unlocking…';
+  try {
+    const remember = document.getElementById('rem').checked;
+    const key = await deriveKey(document.getElementById('pw').value.trim());
+    await start(key);
+    if (remember) { try { localStorage.setItem('aih-key', JSON.stringify(await crypto.subtle.exportKey('jwk', key))); } catch (_) {} }
+  } catch (err) { lerr.textContent = 'That passphrase didn\'t work. Check it and try again.'; console.error(err); }
+});
+document.getElementById('loading').textContent = '';
+(async () => {
+  let saved = null; try { saved = localStorage.getItem('aih-key'); } catch (_) {}
+  if (saved) {
+    try { await start(await crypto.subtle.importKey('jwk', JSON.parse(saved), {name: 'AES-GCM'}, true, ['decrypt'])); return; }
+    catch (_) { try { localStorage.removeItem('aih-key'); } catch (e) {} }
+  }
+  document.getElementById('pw').focus();
+})();
+}
+</script>
+</body>
+</html>
